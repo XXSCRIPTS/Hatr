@@ -1,0 +1,1258 @@
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+
+local Window = WindUI:CreateWindow({
+    Title = "Darkz Hub",
+    Icon = "swords",
+    Author = "Forsaken",
+    Folder = "MySuperHub",
+    Size = UDim2.fromOffset(580, 460),
+    MinSize = Vector2.new(560, 350),
+    MaxSize = Vector2.new(850, 560),
+    Transparent = true,
+    Theme = "Dark",
+    Resizable = true,
+    SideBarWidth = 200,
+    BackgroundImageTransparency = 0.42,
+    HideSearchBar = false,
+    ScrollBarEnabled = true,
+})
+
+
+local Tab = Window:Tab({
+    Title = "Main",
+    Icon = "house",
+})
+
+-- Chat Visibility Button
+Tab:Button({
+    Title = "Chat Visibility",
+    Desc = "Makes chat visible again",
+    Callback = function()
+        local textChatService = game:GetService("TextChatService")
+        if textChatService:FindFirstChild("ChatWindowConfiguration") and textChatService:FindFirstChild("ChatInputBarConfiguration") then
+            textChatService.ChatWindowConfiguration.Enabled = true
+            textChatService.ChatInputBarConfiguration.Enabled = true
+            print("Chat enabled!")
+        else
+            warn("Chat configurations not found!")
+        end
+    end
+})
+
+-- Fullbright Toggle
+local isFullbright = false
+local originalLighting = {}
+
+local function enableFullbright()
+    game.Lighting.Ambient = Color3.new(1, 1, 1)
+    game.Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
+    game.Lighting.Brightness = 2
+    game.Lighting.ClockTime = 12
+end
+
+local function restoreLighting()
+    if originalLighting.Ambient then
+        game.Lighting.Ambient = originalLighting.Ambient
+        game.Lighting.OutdoorAmbient = originalLighting.OutdoorAmbient
+        game.Lighting.Brightness = originalLighting.Brightness
+        game.Lighting.ClockTime = originalLighting.ClockTime
+    end
+end
+
+Tab:Toggle({
+    Title = "Fullbright",
+    Desc = "Maximum brightness",
+    Icon = "bulb",
+    Type = "Checkbox",
+    Value = false,
+    Callback = function(state)
+        isFullbright = state
+        if isFullbright then
+            if not originalLighting.Ambient then
+                originalLighting.Ambient = game.Lighting.Ambient
+                originalLighting.OutdoorAmbient = game.Lighting.OutdoorAmbient
+                originalLighting.Brightness = game.Lighting.Brightness
+                originalLighting.ClockTime = game.Lighting.ClockTime
+            end
+            enableFullbright()
+        else
+            restoreLighting()
+        end
+    end
+})
+
+-- Anti Fog Toggle
+local isAntiFog = false
+local fogEffects = {}
+
+Tab:Toggle({
+    Title = "Anti Fog",
+    Desc = "Removes fog/atmosphere",
+    Icon = "shield",
+    Type = "Checkbox",
+    Value = false,
+    Callback = function(state)
+        isAntiFog = state
+        if isAntiFog then
+            fogEffects = {}
+            for _, effect in ipairs(game.Lighting:GetChildren()) do
+                if effect:IsA("Atmosphere") or effect:IsA("Sky") then
+                    table.insert(fogEffects, effect)
+                    effect.Parent = nil
+                end
+            end
+        else
+            for _, effect in ipairs(fogEffects) do
+                if effect and effect.Parent == nil then
+                    effect.Parent = game.Lighting
+                end
+            end
+            fogEffects = {}
+        end
+    end
+})
+
+-- Remove Effects Toggle
+local Lighting = game:GetService("Lighting")
+local PlayerGui = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+local isRemoveEffects = false
+local effectsTask = nil
+
+local effectNames = {
+    "BlurEffect", "ColorCorrectionEffect", "BloomEffect", "SunRaysEffect", "DepthOfFieldEffect",
+    "ScreenFlash", "HitEffect", "DamageOverlay", "BloodEffect", "Vignette", "BlackScreen",
+    "WhiteScreen", "ShockEffect", "Darkness", "JumpScare", "LowHealthOverlay", "Flashbang", "FadeEffect"
+}
+
+local effectClasses = { "BlurEffect", "BloomEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorCorrectionEffect" }
+
+local function removeEffects()
+    for _, obj in pairs(Lighting:GetDescendants()) do
+        if table.find(effectNames, obj.Name) or table.find(effectClasses, obj.ClassName) then
+            obj:Destroy()
+        end
+    end
+    for _, obj in pairs(PlayerGui:GetDescendants()) do
+        if table.find(effectNames, obj.Name) then
+            obj:Destroy()
+        elseif (obj:IsA("ScreenGui") or obj:IsA("BillboardGui") or obj:IsA("SurfaceGui")) then
+            if obj:FindFirstChildWhichIsA("ImageLabel") or obj:FindFirstChildWhichIsA("Frame") then
+                if table.find(effectNames, obj.Name) or string.lower(obj.Name):find("overlay") or string.lower(obj.Name):find("effect") then
+                    obj:Destroy()
+                end
+            end
+        end
+    end
+end
+
+Tab:Toggle({
+    Title = "Remove Effects",
+    Desc = "Removes visual post-processing effects",
+    Icon = "bird",
+    Type = "Checkbox",
+    Value = false,
+    Callback = function(state)
+        isRemoveEffects = state
+        if isRemoveEffects then
+            if effectsTask then task.cancel(effectsTask) end
+            effectsTask = task.spawn(function()
+                while isRemoveEffects do
+                    removeEffects()
+                    task.wait(0.5)
+                end
+            end)
+        else
+            if effectsTask then
+                task.cancel(effectsTask)
+                effectsTask = nil
+            end
+        end
+    end
+})
+
+-- Invisibility Toggle
+local isInvisible = false
+local invisAnimation = nil
+
+local function setCharacterTransparency(transparency)
+    local character = game.Players.LocalPlayer.Character
+    if not character then return end
+    local parts = {"Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+                   "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "LeftLowerLeg",
+                   "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"}
+    for _, partName in ipairs(parts) do
+        local part = character:FindFirstChild(partName)
+        if part and part:IsA("BasePart") then
+            part.Transparency = transparency
+        end
+    end
+end
+
+local function playInvisAnimation()
+    local character = game.Players.LocalPlayer.Character
+    if not character then return end
+    local humanoid = character:FindFirstChild("Humanoid")
+    if not humanoid then return end
+    if not invisAnimation then
+        local anim = Instance.new("Animation")
+        anim.AnimationId = "rbxassetid://75804462760596"
+        local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
+        invisAnimation = animator:LoadAnimation(anim)
+    end
+    if not invisAnimation.IsPlaying then
+        invisAnimation:Play()
+        invisAnimation:AdjustSpeed(0)
+        invisAnimation.TimePosition = 4.56
+    end
+end
+
+local function stopInvisAnimation()
+    if invisAnimation and invisAnimation.IsPlaying then
+        invisAnimation:Stop()
+    end
+end
+
+Tab:Toggle({
+    Title = "Invisibility",
+    Desc = "Makes you semi-transparent + ghost animation",
+    Icon = "ghost",
+    Type = "Checkbox",
+    Value = false,
+    Callback = function(state)
+        isInvisible = state
+        if isInvisible then
+            setCharacterTransparency(0.7)
+        else
+            setCharacterTransparency(0)
+            stopInvisAnimation()
+        end
+    end
+})
+
+game:GetService("RunService").Heartbeat:Connect(function()
+    if isInvisible then
+        playInvisAnimation()
+    end
+end)
+
+-- Void Rush Full Control (Noli)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local isVoidRushEnabled = false
+local voidRushSpeed = 60
+local voidRushConnection = nil
+local Humanoid = nil
+local RootPart = nil
+
+local function setupCharacter(char)
+    Humanoid = char:WaitForChild("Humanoid")
+    RootPart = char:WaitForChild("HumanoidRootPart")
+end
+
+if LocalPlayer.Character then
+    setupCharacter(LocalPlayer.Character)
+end
+LocalPlayer.CharacterAdded:Connect(setupCharacter)
+
+Tab:Toggle({
+    Title = "Void Rush Full Control (Noli)",
+    Desc = "Gives you full movement control during Void Rush",
+    Type = "Checkbox",
+    Value = false,
+    Callback = function(state)
+        isVoidRushEnabled = state
+    end
+})
+
+RunService.RenderStepped:Connect(function()
+    if not isVoidRushEnabled or not Humanoid or not RootPart then return end
+    
+    local voidRushState = Humanoid.Parent:GetAttribute("VoidRushState")
+    if voidRushState == "Dashing" then
+        Humanoid.WalkSpeed = voidRushSpeed
+        Humanoid.AutoRotate = false
+        local moveDirection = RootPart.CFrame.LookVector
+        local flatDirection = Vector3.new(moveDirection.X, 0, moveDirection.Z).Unit
+        Humanoid:Move(flatDirection, true)
+    else
+        Humanoid.WalkSpeed = 16
+        Humanoid.AutoRotate = true
+    end
+end)
+
+local player = game:GetService("Players").LocalPlayer
+local hpThreshold = 50
+local isAutoPizza = false
+local healthChangedConnection = nil
+
+local function printAutoPizza(msg)
+    print("[AutoPizzaHeal] " .. msg)
+end
+
+local function teleportToPosition(pos)
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.CFrame = CFrame.new(pos)
+        printAutoPizza("Teleported to: " .. tostring(pos))
+    end
+end
+
+local function eatPizza()
+    local char = player.Character
+    if char then
+        local humanoid = char:FindFirstChild("Humanoid")
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if humanoid and root then
+            local originalPos = root.Position
+            local originalHealth = humanoid.Health
+            local pizzaPart = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Ingame") and workspace.Map.Ingame:FindFirstChild("Pizza")
+            if pizzaPart and pizzaPart:IsA("BasePart") then
+                teleportToPosition(pizzaPart.Position)
+                task.wait(0.5)
+                if humanoid.Health <= originalHealth then
+                    printAutoPizza("HP not increased, waiting 0.5s")
+                    task.wait(0.5)
+                end
+                teleportToPosition(originalPos)
+                printAutoPizza("Returned to original position")
+            else
+                printAutoPizza("Pizza not found or not a BasePart")
+            end
+        else
+            printAutoPizza("Humanoid or HumanoidRootPart not found")
+        end
+    end
+end
+
+local function setupHealthListener(char)
+    if healthChangedConnection then
+        healthChangedConnection:Disconnect()
+    end
+    local humanoid = char:WaitForChild("Humanoid", 5)
+    if humanoid then
+        printAutoPizza("Listening for HP changes")
+        healthChangedConnection = humanoid.HealthChanged:Connect(function(health)
+            if isAutoPizza and (health < hpThreshold and 0 < health) then
+                printAutoPizza("Low HP detected: " .. health)
+                eatPizza()
+            end
+        end)
+    else
+        printAutoPizza("Humanoid not found")
+    end
+end
+
+if player.Character then
+    setupHealthListener(player.Character)
+end
+player.CharacterAdded:Connect(setupHealthListener)
+
+local Toggle = Tab:Toggle({
+    Title = "Auto Eat Pizza",
+    Default = false,
+    Callback = function(enabled)
+        isAutoPizza = enabled
+        printAutoPizza("Auto Pizza: " .. (enabled and "Enabled" or "Disabled"))
+    end
+})
+
+local Slider = Tab:Slider({
+    Title = "HP Threshold",
+    Value = {
+        Min = 1,
+        Max = 100,
+        Default = hpThreshold
+    },
+    Step = 1,
+    Suffix = "%",
+    Callback = function(value)
+        hpThreshold = value
+        printAutoPizza("HP threshold set to: " .. value)
+    end
+})
+
+local Tab = Window:Tab({
+    Title = "Stamina Settings",
+    Icon = "footprints",
+})
+
+--[[
+    Stamina Modifier GUI for Forsaken (or similar games)
+]]
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local sprintModule = require(game.ReplicatedStorage.Systems.Character.Game.Sprinting)
+
+-- ÑÐ¾Ñ…Ñ€Ð°Ð½ÑÐµÐ¼ ÑÑ‚Ð°Ð½Ð´Ð°Ñ€Ñ‚Ð½Ñ‹Ðµ Ð·Ð½Ð°Ñ‡ÐµÐ½Ð¸Ñ
+local defaultMaxStamina = sprintModule.MaxStamina
+local defaultSprintSpeed = sprintModule.SprintSpeed
+local defaultStaminaGain = sprintModule.StaminaGain
+local defaultStaminaDrain = sprintModule.StaminaDrain or 1
+local defaultRegenDelay = sprintModule.StaminaRegenDelay or 0.5
+
+-- Ñ‚ÐµÐºÑƒÑ‰Ð¸Ðµ Ð·Ð½Ð°Ñ‡ÐµÐ½Ð¸Ñ
+local maxStaminaValue = sprintModule.MaxStamina
+local sprintSpeedValue = sprintModule.SprintSpeed
+local staminaGainValue = sprintModule.StaminaGain
+local staminaDrainValue = sprintModule.StaminaDrain or 1
+local regenDelayValue = sprintModule.StaminaRegenDelay or 0.5
+
+-- Infinity Stamina
+local infinityStaminaActive = false
+local staminaThread = nil
+
+local function EnableInfinityStamina()
+    infinityStaminaActive = true
+    staminaThread = task.spawn(function()
+        while infinityStaminaActive do
+            task.wait(0.005)
+            sprintModule.MaxStamina = maxStaminaValue
+            sprintModule.SprintSpeed = sprintSpeedValue
+            sprintModule.StaminaGain = staminaGainValue
+            sprintModule.StaminaDrain = staminaDrainValue
+            sprintModule.StaminaRegenDelay = regenDelayValue
+            sprintModule.Stamina = sprintModule.MaxStamina
+        end
+    end)
+end
+
+local function DisableInfinityStamina()
+    infinityStaminaActive = false
+    if staminaThread then
+        task.cancel(staminaThread)
+        staminaThread = nil
+    end
+end
+
+local function ResetStaminaSettings()
+    maxStaminaValue = defaultMaxStamina
+    sprintSpeedValue = defaultSprintSpeed
+    staminaGainValue = defaultStaminaGain
+    staminaDrainValue = defaultStaminaDrain
+    regenDelayValue = defaultRegenDelay
+
+    sprintModule.MaxStamina = maxStaminaValue
+    sprintModule.SprintSpeed = sprintSpeedValue
+    sprintModule.StaminaGain = staminaGainValue
+    sprintModule.StaminaDrain = staminaDrainValue
+    sprintModule.StaminaRegenDelay = regenDelayValue
+end
+
+-- GUI
+local Toggle = Tab:Toggle({
+    Title = "Infinity Stamina",
+    Default = false,
+    Callback = function(state)
+        if state then
+            EnableInfinityStamina()
+        else
+            DisableInfinityStamina()
+        end
+    end
+})
+
+local Slider = Tab:Slider({
+    Title = "Max Stamina",
+    Step = 1,
+    Value = {Min = 1, Max = 500, Default = maxStaminaValue},
+    Suffix = " Max",
+    Callback = function(val)
+        maxStaminaValue = tonumber(val) or defaultMaxStamina
+        sprintModule.MaxStamina = maxStaminaValue
+        if not infinityStaminaActive and sprintModule.Stamina > maxStaminaValue then
+            sprintModule.Stamina = maxStaminaValue
+        end
+    end
+})
+
+local Slider = Tab:Slider({
+    Title = "Sprint Speed",
+    Step = 1,
+    Value = {Min = 1, Max = 40, Default = sprintSpeedValue},
+    Suffix = " S",
+    Callback = function(val)
+        sprintSpeedValue = tonumber(val) or defaultSprintSpeed
+        sprintModule.SprintSpeed = sprintSpeedValue
+    end
+})
+
+local Slider = Tab:Slider({
+    Title = "Stamina Gain",
+    Step = 1,
+    Value = {Min = 1, Max = 500, Default = staminaGainValue},
+    Suffix = " per sec",
+    Callback = function(val)
+        staminaGainValue = tonumber(val) or defaultStaminaGain
+        sprintModule.StaminaGain = staminaGainValue
+    end
+})
+
+local Slider = Tab:Slider({
+    Title = "Stamina Drain",
+    Step = 1,
+    Value = {Min = 0, Max = 100, Default = staminaDrainValue},
+    Suffix = " per sec",
+    Callback = function(val)
+        staminaDrainValue = tonumber(val) or defaultStaminaDrain
+        sprintModule.StaminaDrain = staminaDrainValue
+    end
+})
+
+local Slider = Tab:Slider({
+    Title = "Regen Delay",
+    Step = 0.1,
+    Value = {Min = 0, Max = 5, Default = regenDelayValue},
+    Suffix = " sec",
+    Callback = function(val)
+        regenDelayValue = tonumber(val) or defaultRegenDelay
+        sprintModule.StaminaRegenDelay = regenDelayValue
+    end
+})
+
+local Button = Tab:Button({
+    Title = "Reset to Default",
+    Callback = function()
+        ResetStaminaSettings()
+    end
+})
+
+local Tab = Window:Tab({
+    Title = "Esp",
+    Icon = "eye", -- optional
+    Locked = false,
+})
+
+
+local espKillerActive = false
+local killerHighlights = {}
+local killerEspThread
+
+local function clearKillerHighlights()
+    for _, h in ipairs(killerHighlights) do
+        if h and h.Parent then h:Destroy() end
+    end
+    killerHighlights = {}
+end
+
+local function createKillerHighlight(model)
+    local highlight = Instance.new("Highlight")
+    highlight.Adornee = model
+    highlight.FillColor = Color3.fromRGB(255, 0, 0)
+    highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+    highlight.FillTransparency = 0.7
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = model
+    table.insert(killerHighlights, highlight)
+end
+
+local function updateKillerESP()
+    clearKillerHighlights()
+    local killersFolder = Workspace:FindFirstChild("Players") and Workspace.Players:FindFirstChild("Killers")
+    if not killersFolder then return end
+    for _, killer in ipairs(killersFolder:GetChildren()) do
+        if killer:IsA("Model") and killer:FindFirstChild("HumanoidRootPart") then
+            createKillerHighlight(killer)
+        end
+    end
+end
+
+local Toggle = Tab:Toggle({
+    Title = "ESP Killer",
+    Default = false,
+    Callback = function(state)
+        espKillerActive = state
+        if espKillerActive then
+            killerEspThread = task.spawn(function()
+                while espKillerActive do
+                    updateKillerESP()
+                    task.wait(5)
+                end
+            end)
+        else
+            if killerEspThread then task.cancel(killerEspThread); killerEspThread = nil end
+            clearKillerHighlights()
+        end
+    end
+})
+
+local espSurvivorActive = false
+local survivorHighlights = {}
+local survivorEspThread
+
+local function clearSurvivorHighlights()
+    for _, h in ipairs(survivorHighlights) do
+        if h and h.Parent then h:Destroy() end
+    end
+    survivorHighlights = {}
+end
+
+local function createSurvivorHighlight(model)
+    local highlight = Instance.new("Highlight")
+    highlight.Adornee = model
+    highlight.FillColor = Color3.fromRGB(0, 255, 0)
+    highlight.OutlineColor = Color3.fromRGB(0, 255, 0)
+    highlight.FillTransparency = 0.7
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = model
+    table.insert(survivorHighlights, highlight)
+end
+
+local function updateSurvivorESP()
+    clearSurvivorHighlights()
+    local survivorsFolder = Workspace:FindFirstChild("Players") and Workspace.Players:FindFirstChild("Survivors")
+    if not survivorsFolder then return end
+    for _, survivor in ipairs(survivorsFolder:GetChildren()) do
+        if survivor:IsA("Model") and survivor:FindFirstChild("HumanoidRootPart") then
+            createSurvivorHighlight(survivor)
+        end
+    end
+end
+
+local Toggle = Tab:Toggle({
+    Title = "ESP Survivors",
+    Default = false,
+    Callback = function(state)
+        espSurvivorActive = state
+        if espSurvivorActive then
+            survivorEspThread = task.spawn(function()
+                while espSurvivorActive do
+                    updateSurvivorESP()
+                    task.wait(5)
+                end
+            end)
+        else
+            if survivorEspThread then task.cancel(survivorEspThread); survivorEspThread = nil end
+            clearSurvivorHighlights()
+        end
+    end
+})
+
+-- ESP ITEMS 
+-- // Ð ÑœÐ Â°Ð¡ÐƒÐ¡â€šÐ¡Ð‚Ð Ñ•Ð â„–Ð Ñ”Ð Ñ‘
+local espEnabledMedkit = false
+local espEnabledBloxy = false
+
+-- // Ð Â¤Ð¡Ñ“Ð Ð…Ð Ñ”Ð¡â€ Ð Ñ‘Ð Ñ‘ Ð Ñ•Ð¡â€¡Ð Ñ‘Ð¡ÐƒÐ¡â€šÐ Ñ”Ð Ñ‘
+local function clearESP(name)
+    for _, item in ipairs(workspace:GetDescendants()) do
+        if item.Name == name and (item:IsA("BasePart") or item:IsA("Model")) then
+            local part = item:IsA("BasePart") and item or item:FindFirstChildWhichIsA("BasePart")
+            if part and part:FindFirstChild("ItemHighlight") then
+                part.ItemHighlight:Destroy()
+            end
+        end
+    end
+end
+
+-- // Ð Ñ›Ð¡ÐƒÐ Ð…Ð Ñ•Ð Ð†Ð Ð…Ð Ñ•Ð â„– ESP Ð Â°Ð Ñ—Ð Ò‘Ð ÂµÐ â„–Ð¡â€šÐ ÂµÐ¡Ð‚
+local function updateESP()
+    for _, item in ipairs(workspace:GetDescendants()) do
+        local part = nil
+        if item:IsA("BasePart") then
+            part = item
+        elseif item:IsA("Model") then
+            part = item:FindFirstChildWhichIsA("BasePart")
+        end
+
+        if part then
+            if item.Name == "Medkit" and espEnabledMedkit and not part:FindFirstChild("ItemHighlight") then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "ItemHighlight"
+                highlight.FillColor = Color3.fromRGB(255, 105, 180) -- Ð¡Ð‚Ð Ñ•Ð Â·Ð Ñ•Ð Ð†Ð¡â€¹Ð â„–
+                highlight.OutlineColor = Color3.fromRGB(255, 105, 180)
+                highlight.FillTransparency = 0.5
+                highlight.OutlineTransparency = 0
+                highlight.Adornee = part:IsA("Model") and item or part
+                highlight.Parent = part
+            elseif item.Name == "BloxyCola" and espEnabledBloxy and not part:FindFirstChild("ItemHighlight") then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "ItemHighlight"
+                highlight.FillColor = Color3.fromRGB(0, 150, 255) -- Ð¡ÐƒÐ Ñ‘Ð Ð…Ð Ñ‘Ð â„–
+                highlight.OutlineColor = Color3.fromRGB(0, 150, 255)
+                highlight.FillTransparency = 0.5
+                highlight.OutlineTransparency = 0
+                highlight.Adornee = part:IsA("Model") and item or part
+                highlight.Parent = part
+            end
+        end
+    end
+end
+
+-- // Ð ÑŸÐ Ñ•Ð¡â€šÐ Ñ•Ð Ñ”Ð Ñ‘
+local medkitEspThread = nil
+local bloxyEspThread = nil
+
+-- // Ð ÐŽÐ Ñ•Ð Â·Ð Ò‘Ð Â°Ð Ð…Ð Ñ‘Ð Âµ Toggles Ð¡â€¡Ð ÂµÐ¡Ð‚Ð ÂµÐ Â· WindUI
+local Toggle = Tab:Toggle({
+    Title = "ESP Medkit",
+    Default = false,
+    Callback = function(state)
+        espEnabledMedkit = state
+        if espEnabledMedkit then
+            medkitEspThread = task.spawn(function()
+                while espEnabledMedkit do
+                    updateESP()
+                    task.wait(2)
+                end
+            end)
+        else
+            if medkitEspThread then
+                task.cancel(medkitEspThread)
+                medkitEspThread = nil
+            end
+            clearESP("Medkit")
+        end
+    end
+})
+
+local Toggle = Tab:Toggle({
+    Title = "ESP BloxyCola",
+    Default = false,
+    Callback = function(state)
+        espEnabledBloxy = state
+        if espEnabledBloxy then
+            bloxyEspThread = task.spawn(function()
+                while espEnabledBloxy do
+                    updateESP()
+                    task.wait(2)
+                end
+            end)
+        else
+            if bloxyEspThread then
+                task.cancel(bloxyEspThread)
+                bloxyEspThread = nil
+            end
+            clearESP("BloxyCola")
+        end
+    end
+})
+
+--ESP BACK OF THE KILLER 
+local Button = Tab:Button({
+    Title = "Esp Back of the killer (two time)",
+    Callback = function()
+        loadstring(game:HttpGet("https://pastebin.com/raw/4d4uHMdH"))()
+        WindUI:Notify({ Title = "yo", Content = "idk why i made this lol", Duration = 2 })
+    end
+})
+
+local espGeneratorsActive = false
+local generatorHighlights = {}
+local generatorEspThread
+
+local function clearGeneratorHighlights()
+    for _, h in ipairs(generatorHighlights) do
+        if h and h.Parent then h:Destroy() end
+    end
+    generatorHighlights = {}
+end
+
+local function createGeneratorHighlight(target)
+    local highlight = Instance.new("Highlight")
+    highlight.Adornee = target
+    highlight.FillColor = Color3.fromRGB(255, 255, 255)
+    highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+    highlight.FillTransparency = 0.6
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = target
+    table.insert(generatorHighlights, highlight)
+end
+
+local function updateGeneratorESP()
+    clearGeneratorHighlights()
+    -- Ð Â˜Ð¡â€°Ð ÂµÐ Ñ˜ Ð Ð†Ð Ñ• Ð Ð†Ð¡ÐƒÐ ÂµÐ â„– Ð Ñ‘Ð Ñ–Ð¡Ð‚Ð Ñ•Ð Ð†Ð Ñ•Ð â„– Ð Ñ•Ð Â±Ð Â»Ð Â°Ð¡ÐƒÐ¡â€šÐ Ñ‘, Ð Â° Ð Ð…Ð Âµ Ð Ñ—Ð Ñ• Ð Ñ”Ð Ñ•Ð Ð…Ð Ñ”Ð¡Ð‚Ð ÂµÐ¡â€šÐ Ð…Ð Ñ•Ð Ñ˜Ð¡Ñ“ Ð Ñ—Ð¡Ñ“Ð¡â€šÐ Ñ‘
+    for _, item in ipairs(Workspace:GetDescendants()) do
+        -- Ð Â˜Ð¡ÐƒÐ Ñ—Ð Ñ•Ð Â»Ð¡ÐŠÐ Â·Ð¡Ñ“Ð ÂµÐ Ñ˜ string.find Ð Ò‘Ð Â»Ð¡Ð Ð Ñ—Ð Ñ•Ð Ñ‘Ð¡ÐƒÐ Ñ”Ð Â° Ð Ñ—Ð Ñ• Ð¡â€¡Ð Â°Ð¡ÐƒÐ¡â€šÐ Ñ‘ Ð Ñ‘Ð Ñ˜Ð ÂµÐ Ð…Ð Ñ‘
+        if item.Name:find("Generator") then
+            if (item:IsA("Model") and item.PrimaryPart) or item:IsA("BasePart") then
+                createGeneratorHighlight(item)
+            end
+        end
+    end
+end
+
+local Toggle = Tab:Toggle({
+    Title = "ESP Generators",
+    Default = false,
+    Callback = function(state)
+        espGeneratorsActive = state
+        if espGeneratorsActive then
+            generatorEspThread = task.spawn(function()
+                while espGeneratorsActive do
+                    updateGeneratorESP()
+                    task.wait(20)
+                end
+            end)
+        else
+            if generatorEspThread then task.cancel(generatorEspThread); generatorEspThread = nil end
+            clearGeneratorHighlights()
+        end
+    end
+})
+
+local Tab = Window:Tab({
+    Title = "generatlrs",
+    Icon = "zap", -- optional
+    Locked = false,
+})
+
+local isAutoFixing = false
+local isAutoEnabled = true
+local isContinuous = true
+local isSafeMode = true
+local fixDelay = 1
+local randomDelay = 0.5
+
+-- Function to auto-fix generators (core logic for generator repair loop)
+local function autoFixGenerators(continuous)
+    while true do
+        if not (continuous and isAutoEnabled) then
+            isAutoFixing = false
+            return
+        end
+        isAutoFixing = true
+        -- Wait for PuzzleUI
+        Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("PuzzleUI", 9999)
+        local mapIngame = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Ingame")
+        local map = mapIngame and workspace.Map.Ingame:FindFirstChild("Map")
+        if map then
+            local closestDist = math.huge
+            local playerPos = game.Players.LocalPlayer.Character.HumanoidRootPart.Position
+            local closestGenerator = nil
+            for _, child in ipairs(map:GetChildren()) do
+                if child.Name == "Generator" and child.Progress.Value < 100 then
+                    local dist = (child:GetPivot().Position - playerPos).Magnitude
+                    if dist < closestDist then
+                        closestGenerator = child
+                        closestDist = dist
+                    end
+                end
+            end
+            if not closestGenerator then
+                return
+            end
+            -- Repair loop
+            while closestGenerator.Progress.Value < 100 and isAutoFixing do
+                if not isContinuous then
+                    task.wait(fixDelay + math.random(0, randomDelay))
+                    closestGenerator.Remotes.RE:FireServer()
+                    break
+                end
+                while closestGenerator.Progress.Value < 100 and (isAutoFixing and (continuous and (isSafeMode and isContinuous))) do
+                    task.wait(math.random(900, 900) / 100)
+                    closestGenerator.Remotes.RE:FireServer()
+                    task.wait(math.random(900, 900) / 100)
+                    closestGenerator.Remotes.RF:InvokeServer("leave")
+                    if closestGenerator.Main:WaitForChild("Prompt", 1) then
+                        fireproximityprompt(closestGenerator.Main:WaitForChild("Prompt", 1))
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- Function to find and repair all generators (with teleportation)
+local function repairAllGenerators()
+    local playersService = game:GetService("Players")
+    local wasAutoFixing = isAutoFixing
+    if isAutoFixing then
+        task.spawn(autoFixGenerators, false)
+    end
+    local mapIngame = workspace:WaitForChild("Map") and workspace.Map:WaitForChild("Ingame")
+    local map = mapIngame and mapIngame:WaitForChild("Map")
+    local playerCFrame = playersService.LocalPlayer.Character.HumanoidRootPart.CFrame
+
+    -- Helper to get unoccupied generators
+    local function getUnoccupiedGenerators()
+        local unoccupied = {}
+        if map then
+            for _, gen in ipairs(map:GetChildren()) do
+                if gen.Name == "Generator" and gen.Progress.Value < 100 then
+                    local isOccupied = false
+                    for _, player in ipairs(game.Players:GetPlayers()) do
+                        if player.Character and player.Character:FindFirstChild("HumanoidRootPart") and (player.Character.HumanoidRootPart.Position - gen.Main.Position).Magnitude < 25 then
+                            isOccupied = true
+                            break
+                        end
+                    end
+                    if not isOccupied then
+                        table.insert(unoccupied, gen)
+                    end
+                end
+            end
+        end
+        if wasAutoFixing then
+            autoFixGenerators(true)
+        end
+        return unoccupied
+    end
+
+    while true do
+        local generators = getUnoccupiedGenerators()
+        if #generators == 0 then
+            break
+        end
+        for _, gen in ipairs(generators) do
+            local localPlayer = game.Players.LocalPlayer
+            local genProgressPos = gen.Instances.Generator.Progress.CFrame.Position
+            local direction = (gen.Instances.Generator.Cube.CFrame.Position - genProgressPos).Unit
+            localPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(genProgressPos + Vector3.new(0, 0.5, 0), genProgressPos + Vector3.new(direction.X, 0, direction.Z))
+            task.wait(math.random(100, 200) / 100)
+            fireproximityprompt(gen.Main:WaitForChild("Prompt", 1))
+            for i = 1, math.random(4, 8) do
+                task.wait(math.random(1000, 2000) / 100)
+                gen.Remotes.RE:FireServer()
+            end
+            task.wait(math.random(100, 200) / 100)
+            gen.Remotes.RF:InvokeServer("leave")
+            task.wait(10)
+        end
+    end
+    if playerCFrame then
+        game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = playerCFrame
+    end
+end
+
+
+local Toggle = Tab:Toggle({
+    Title = "Auto gen",
+    Default = false,
+    Callback = function(enabled)
+        -- Main control flag (true to enable the repeating task)
+local isAutoTaskEnabled = p292
+
+if isAutoTaskEnabled then
+    task.spawn(function()
+        while isAutoTaskEnabled do
+            -- Execute the target function in its own thread
+            task.spawn(vu59)
+            
+            -- Wait 10 seconds before the next execution
+            task.wait(10)
+        end
+    end)
+end
+    end
+})
+
+
+
+
+local Tab = Window:Tab({
+    Title = "Veeronica",
+    Icon = "tv", -- optional
+    Locked = false,
+})
+
+
+local Toggle = Tab:Toggle({
+    Title = "veeronica sk8 control",
+    Desc = "Toggle Description",
+    Icon = "bird",
+    Type = "Checkbox",
+    Value = false, -- default value
+    Callback = function(state) 
+                veerSk8ControlEnabled = state
+        if not state and veerIsSk8Active then
+            veerStopSk8Override()
+        end
+    end
+    end
+})
+
+local Toggle = Tab:Toggle({
+    Title = "veeronica auto trick",
+    Desc = "tricky huh",
+    Icon = "bird",
+    Type = "Checkbox",
+    Value = false, -- default value
+    Callback = function(state) 
+                veerAutoTrickEnabled = state
+        if state then
+            startVeeronicaManager()
+        else
+            stopVeeronicaManager()
+        end
+    end
+    end
+})
+
+local Button = Tab:Button({
+    Title = "sk8 without graffiti",
+    Desc = "fiund",
+    Locked = false,
+    Callback = function()
+        loadstring(game:HttpGet("https://pastebin.com/raw/y06gtEBa"))()
+    end
+})
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local replicatedStorage = ReplicatedStorage
+local runService = RunService
+local veerCamera = Workspace.CurrentCamera
+
+-- Constants
+local veerSk8DashSpeed = 60
+local veerSk8AnimationIds = { "117058860640843" }
+
+-- Variables for Auto SkateTrick Farm
+local veerAutoSkateEnabled = false
+local veerSkateLoop = nil
+local veerPlayerName = player.Name
+
+-- Variables for Sk8 Control
+local veerSk8ControlEnabled = false
+local veerIsSk8Active = false
+local veerSk8Loop = nil
+local veerSavedHumanoid = {}
+local veerActiveSk8Track = nil
+local veerStoppedConn = nil
+
+-- Variables for Auto Trick
+local veerAutoTrickEnabled = false
+local activeMonitors = {}
+local descendantAddedConn = nil
+
+-- ========================
+-- Auto SkateTrick Farm
+-- ========================
+local function veerFireSkateEvent()
+    local eventName = veerPlayerName .. "SkateTrick"
+    local modules = replicatedStorage:FindFirstChild("Modules")
+    if not modules then return end
+    local network = modules:FindFirstChild("Network")
+    if not network then return end
+    local remote = network:FindFirstChild("RemoteEvent")
+    if not remote then return end
+    remote:FireServer(eventName, {})
+end
+
+local function veerStartSkateFarm()
+    if veerSkateLoop then return end
+    veerSkateLoop = runService.Heartbeat:Connect(function()
+        if not veerAutoSkateEnabled then
+            if veerSkateLoop then
+                veerSkateLoop:Disconnect()
+                veerSkateLoop = nil
+            end
+            return
+        end
+        if tick() % 0.2 < (1/60) then
+            veerFireSkateEvent()
+        end
+    end)
+end
+
+-- ========================
+-- Sk8 Control System
+-- ========================
+local function veerGetHumanoid()
+    local char = player.Character
+    if not char then return nil end
+    return char:FindFirstChildOfClass("Humanoid")
+end
+
+local function veerGetRootPart()
+    local char = player.Character
+    if not char then return nil end
+    return char:FindFirstChild("HumanoidRootPart")
+end
+
+local function veerSaveHumanoidState(humanoid)
+    if not humanoid or veerSavedHumanoid[humanoid] then return end
+    local state = {
+        walkSpeed = humanoid.WalkSpeed,
+        jumpPower = humanoid.JumpPower or humanoid.JumpHeight,
+        platformStand = humanoid.PlatformStand
+    }
+    veerSavedHumanoid[humanoid] = state
+end
+
+local function veerRestoreHumanoidState(humanoid)
+    if not humanoid then return end
+    local state = veerSavedHumanoid[humanoid]
+    if not state then return end
+    humanoid.WalkSpeed = state.walkSpeed
+    if humanoid:FindFirstChild("JumpPower") then
+        humanoid.JumpPower = state.jumpPower
+    elseif humanoid:FindFirstChild("JumpHeight") then
+        humanoid.JumpHeight = state.jumpPower
+    end
+    humanoid.PlatformStand = state.platformStand
+    veerSavedHumanoid[humanoid] = nil
+end
+
+local function veerIsSk8AnimationActive()
+    local humanoid = veerGetHumanoid()
+    if not humanoid then return false end
+    for _, track in ipairs(humanoid:GetPlayingAnimationTracks()) do
+        local anim = track.Animation
+        if anim then
+            local id = tostring(anim.AnimationId):match("%d+")
+            if id and table.find(veerSk8AnimationIds, id) then
+                return track
+            end
+        end
+    end
+    return false
+end
+
+local function veerStartSk8Override()
+    if veerIsSk8Active then return end
+    local humanoid = veerGetHumanoid()
+    local root = veerGetRootPart()
+    if not humanoid or not root then return end
+
+    veerIsSk8Active = true
+    veerSaveHumanoidState(humanoid)
+    humanoid.WalkSpeed = veerSk8DashSpeed
+
+    if veerSk8Loop then veerSk8Loop:Disconnect() end
+
+    veerSk8Loop = runService.RenderStepped:Connect(function()
+        local hum = veerGetHumanoid()
+        local rootPart = veerGetRootPart()
+        if not hum or not rootPart then
+            veerStopSk8Override()
+            return
+        end
+
+        hum.WalkSpeed = veerSk8DashSpeed
+
+        local camLook = veerCamera.CFrame.LookVector
+        local moveDir = Vector3.new(camLook.X, 0, camLook.Z)
+        if moveDir.Magnitude > 0 then
+            moveDir = moveDir.Unit
+            hum:Move(moveDir, false)
+        end
+
+        local targetCFrame = CFrame.new(rootPart.Position, rootPart.Position + moveDir)
+        rootPart.CFrame = rootPart.CFrame:Lerp(targetCFrame, 0.3)
+    end)
+end
+
+local function veerStopSk8Override()
+    if not veerIsSk8Active then return end
+    veerIsSk8Active = false
+
+    if veerSk8Loop then
+        veerSk8Loop:Disconnect()
+        veerSk8Loop = nil
+    end
+
+    if veerStoppedConn then
+        veerStoppedConn:Disconnect()
+        veerStoppedConn = nil
+    end
+
+    veerActiveSk8Track = nil
+
+    local humanoid = veerGetHumanoid()
+    if humanoid then
+        veerRestoreHumanoidState(humanoid)
+        humanoid:Move(Vector3.new(0, 0, 0), false)
+    end
+end
+
+-- ========================
+-- Auto Trick (proven fire method)
+-- ========================
+local function getBehaviorFolder()
+    return replicatedStorage:WaitForChild("Assets"):WaitForChild("Survivors"):WaitForChild("Veeronica"):WaitForChild("Behavior")
+end
+
+local behaviorFolder = getBehaviorFolder()
+
+local function safeConnectPropertyChanged(instance, prop, fn)
+    local ok, signal = pcall(function() return instance:GetPropertyChangedSignal(prop) end)
+    if ok and signal then return signal:Connect(fn) end
+    return nil
+end
+
+local function monitorHighlight(h)
+    if not h or activeMonitors[h] then return end
+
+    local connections = {}
+    local prevState = false
+
+    local function cleanup()
+        for _, conn in ipairs(connections) do
+            if conn and conn.Connected then conn:Disconnect() end
+        end
+        activeMonitors[h] = nil
+    end
+
+    local function adorneeIsPlayerCharacter()
+        if not h.Adornee then return false end
+        local char = player.Character
+        if not char then return false end
+        return h.Adornee == char or h.Adornee:IsDescendantOf(char)
+    end
+
+    local function onChanged()
+        if not veerAutoTrickEnabled or not h.Parent then cleanup(); return end
+
+        local currState = adorneeIsPlayerCharacter()
+        if prevState ~= currState and currState then
+            local success, btn = pcall(function()
+                return player.PlayerGui:WaitForChild("MainUI"):WaitForChild("SprintingButton")
+            end)
+            if success and btn then
+                for _, v in pairs(getconnections(btn.MouseButton1Down)) do
+                    pcall(v.Fire, v)
+                end
+            end
+        end
+        prevState = currState
+    end
+
+    local c = safeConnectPropertyChanged(h, "Adornee", onChanged)
+    if c then table.insert(connections, c) end
+
+    table.insert(connections, h.AncestryChanged:Connect(function(_, parent)
+        if not parent then cleanup() else onChanged() end
+    end))
+
+    table.insert(connections, player.CharacterAdded:Connect(onChanged))
+    table.insert(connections, player.CharacterRemoving:Connect(onChanged))
+
+    activeMonitors[h] = cleanup
+    task.spawn(onChanged)
+end
+
+local function startVeeronicaManager()
+    if descendantAddedConn then return end
+
+    for _, desc in ipairs(behaviorFolder:GetDescendants()) do
+        if desc:IsA("Highlight") then monitorHighlight(desc) end
+    end
+
+    descendantAddedConn = behaviorFolder.DescendantAdded:Connect(function(child)
+        if child:IsA("Highlight") then monitorHighlight(child) end
+    end)
+end
+
+local function stopVeeronicaManager()
+    if descendantAddedConn and descendantAddedConn.Connected then
+        descendantAddedConn:Disconnect()
+    end
+    descendantAddedConn = nil
+
+    for _, cleanup in pairs(activeMonitors) do pcall(cleanup) end
+    activeMonitors = {}
+end
+
+
+
+
